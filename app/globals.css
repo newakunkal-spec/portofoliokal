@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@property --glow-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 110px;
+}
+
+body {
+  background: #050510;
+  color: #e8ebf7;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Latar ruang angkasa: biru gelap + glow lembut */
+.bg-space {
+  background:
+    radial-gradient(60% 40% at 10% 12%, rgba(30, 64, 175, 0.28), transparent 70%),
+    radial-gradient(50% 35% at 95% 55%, rgba(37, 99, 235, 0.16), transparent 70%),
+    radial-gradient(70% 45% at 30% 95%, rgba(30, 58, 138, 0.2), transparent 70%),
+    #050510;
+}
+
+/* Kartu dengan border bercahaya berputar */
+.glow-card {
+  position: relative;
+  border-radius: 28px;
+  background: rgba(9, 15, 38, 0.78);
+}
+.glow-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--glow-angle),
+    rgba(255, 255, 255, 0.85),
+    rgba(255, 255, 255, 0.08) 22%,
+    rgba(255, 255, 255, 0.08) 70%,
+    rgba(120, 170, 255, 0.7)
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+  animation: glow-spin 7s linear infinite;
+}
+@keyframes glow-spin {
+  to {
+    --glow-angle: 360deg;
+  }
+}
+
+.gradient-title {
+  background: linear-gradient(90deg, #2563eb, #4f9bff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .glow-card::before {
+    animation: none;
+  }
+}
+
+/* Pengaman: jika JavaScript gagal berjalan, layar loading hilang sendiri setelah 15 detik */
+@keyframes loader-away {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.loader-failsafe {
+  animation: loader-away 0.4s ease 15s forwards;
+}
