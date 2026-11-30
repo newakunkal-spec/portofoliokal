@@ -1,4 +1,4 @@
-# Portofolio — Muhammad Al-Fari Yusuf
+# Portofolio
 
 Next.js 14 (App Router) + TypeScript + Tailwind CSS + Framer Motion.
 Satu kode untuk **HP dan desktop** (responsif).
