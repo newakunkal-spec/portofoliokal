@@ -2,13 +2,17 @@
 /**
  * ============================================================
  *  DAFTAR PROJECT: WEB dan APK
- *  Portfolio Haikal RZAY
+ *  HAIKALRZAY — PERSONAL PORTFOLIO
  * ============================================================
  *
  *  category : "web" (website) atau "apk" (aplikasi)
  *  image    : Screenshot di folder public/images/
  *  link     : Alamat website
  *  download : Link unduhan APK
+ *
+ *  STATUS:
+ *  In Progress = Masih dalam pengembangan
+ * ============================================================
  */
 
 export type ProjectCategory = "web" | "apk";
@@ -26,15 +30,18 @@ export type Project = {
 };
 
 export const projects: Project[] = [
-  // 1. HAIKAL RZAY PORTFOLIO
+
+  // ==========================================================
+  // 1. HAIKALrzay — PERSONAL PORTFOLIO
+  // ==========================================================
   {
     id: "web-1",
     category: "web",
-    title: "Haikal RZAY — Personal Portfolio",
+    title: "Haikalrzay — Personal Portfolio",
     description:
       "Website portofolio pribadi untuk menampilkan profil, kemampuan, perjalanan teknologi, dan berbagai karya digital.",
     detail:
-      "Haikal RZAY merupakan website personal portfolio yang dibangun sebagai identitas digital Haikal Rizky Aditya. Website ini bertujuan memperkenalkan profil pribadi, kemampuan programming, perjalanan belajar teknologi, dan berbagai proyek yang dikembangkan. Mengusung desain dark futuristic dengan kombinasi warna navy dan electric blue, animasi interaktif, smooth scrolling, responsive layout, serta project showcase. Website dikembangkan menggunakan teknologi web modern dengan fokus pada UI/UX, performa, dan kemudahan navigasi.",
+      "Haikalrzay merupakan website personal portfolio yang dibangun sebagai identitas digital Haikal Rizky Aditya. Website ini bertujuan memperkenalkan profil pribadi, kemampuan programming, perjalanan belajar teknologi, dan berbagai proyek yang dikembangkan. Mengusung desain dark futuristic dengan kombinasi warna navy dan electric blue, animasi interaktif, smooth scrolling, responsive layout, serta project showcase. Website dikembangkan menggunakan teknologi web modern dengan fokus pada UI/UX, performa, dan kemudahan navigasi.",
     image: "/images/portofolio.png",
     tags: [
       "HTML",
@@ -46,7 +53,9 @@ export const projects: Project[] = [
     link: "https://haikalrzay.biz.id"
   },
 
-  // 2. POSKU OFFICIAL WEBSITE
+  // ==========================================================
+  // 2. POSKU — OFFICIAL WEBSITE
+  // ==========================================================
   {
     id: "web-2",
     category: "web",
@@ -65,7 +74,31 @@ export const projects: Project[] = [
     link: "https://poskuofficial.my.id"
   },
 
-  // 3. POSKU ANDROID APP
+  // ==========================================================
+  // 3. VIRTUAL WORLD BLOX
+  // ==========================================================
+  {
+    id: "web-3",
+    category: "web",
+    title: "Virtual World Blox",
+    description:
+      "Proyek pengembangan dunia virtual interaktif dengan lingkungan 3D bergaya low-poly dan konsep eksplorasi dunia digital.",
+    detail:
+      "Virtual World Blox merupakan proyek pengembangan platform dunia virtual yang mengusung konsep lingkungan digital interaktif. Proyek ini dirancang untuk menghadirkan pengalaman menjelajahi dunia virtual dengan lingkungan 3D bergaya low-poly, karakter pemain, serta berbagai elemen interaktif. Pengembangan difokuskan pada pembuatan dunia virtual bertema sekolah, sistem pergerakan karakter dengan perspektif Third Person (TPS), dan pengalaman eksplorasi yang menarik. Proyek ini masih dalam tahap pengembangan (In Progress), sehingga fitur dan konsepnya akan terus dikembangkan dan disempurnakan.",
+    image: "/images/virtual.png",
+    tags: [
+      "Game Development",
+      "Virtual World",
+      "3D",
+      "Low Poly",
+      "Unity",
+      "In Progress"
+    ]
+  },
+
+  // ==========================================================
+  // 4. POSKU — ANDROID APPLICATION
+  // ==========================================================
   {
     id: "apk-1",
     category: "apk",
@@ -74,7 +107,7 @@ export const projects: Project[] = [
       "Aplikasi kasir digital Android untuk mengelola produk, stok barang, transaksi penjualan, pembayaran, dan struk.",
     detail:
       "POSKU merupakan aplikasi kasir digital berbasis Android yang dirancang untuk membantu pemilik usaha, kantin sekolah, dan pengelola toko dalam mengelola aktivitas penjualan. Fitur yang dirancang meliputi pengelolaan produk, harga, stok barang, transaksi penjualan, metode pembayaran, dan pembuatan struk digital dengan identitas toko. Aplikasi ini dikembangkan untuk menyederhanakan proses transaksi dan membuat pengelolaan usaha lebih terorganisir.",
-    image: "/images/posku-app.png",
+    image: "/images/posku.png",
     tags: [
       "Android",
       "Point of Sale",
@@ -86,7 +119,9 @@ export const projects: Project[] = [
     download: ""
   },
 
-  // 4. CLASS8C STUDENT REMINDER
+  // ==========================================================
+  // 5. CLASS8C — STUDENT REMINDER
+  // ==========================================================
   {
     id: "apk-2",
     category: "apk",
@@ -107,7 +142,9 @@ export const projects: Project[] = [
     download: ""
   },
 
-  // 5. KALMPANG BOT
+  // ==========================================================
+  // 6. KALMPANG BOT
+  // ==========================================================
   {
     id: "bot-1",
     category: "apk",
@@ -116,7 +153,7 @@ export const projects: Project[] = [
       "Proyek bot WhatsApp otomatis berbasis Node.js yang dikembangkan untuk menghadirkan berbagai fungsi otomatisasi dan integrasi melalui WhatsApp.",
     detail:
       "KALMPANG BOT merupakan proyek pengembangan WhatsApp automation menggunakan Node.js dan library Baileys. Proyek ini dibuat untuk mengeksplorasi integrasi WhatsApp dengan sistem pemrograman JavaScript serta membangun fondasi bot yang dapat dikembangkan menjadi platform otomatisasi pesan. Saat ini proyek masih dalam tahap pengembangan dan penyempurnaan struktur sistem. Pengembangan selanjutnya diarahkan pada penambahan command, pengolahan media, serta fitur otomatisasi lainnya.",
-    image: "/images/kalmpang-bot.png",
+    image: "/images/kalmpangbot.png",
     tags: [
       "Node.js",
       "JavaScript",
@@ -125,4 +162,5 @@ export const projects: Project[] = [
       "In Development"
     ]
   }
+
 ];
