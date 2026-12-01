@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import Contact from "@/components/Contact";
+import CursorLiquid from "@/components/CursorLiquid";
 import Education from "@/components/Education";
 import Footer from "@/components/Footer";
 import GlassPointer from "@/components/GlassPointer";
@@ -54,6 +55,7 @@ export default function Home() {
       <Starfield />
       <SmoothScroll />
       <GlassPointer />
+      <CursorLiquid />
       <MusicProvider tracks={tracks}>
       <Navbar />
       <main>
