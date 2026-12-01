@@ -223,3 +223,49 @@ header > ul[class] {
     radial-gradient(120% 90% at 10% 0%, rgba(255, 255, 255, 0.28), transparent 55%),
     radial-gradient(90% 70% at 100% 100%, rgba(120, 170, 255, 0.2), transparent 60%);
 }
+
+/* ============================================================
+   KACA CAIR MENGIKUTI KURSOR (laptop)
+   Variabel --mx, --my, --glass-o diisi oleh components/GlassPointer.tsx
+   ============================================================ */
+:is(
+  .glow-card,
+  header nav[aria-label],
+  .glass-dock,
+  .liquid-glass,
+  [role="tablist"][class],
+  #music > div > div
+)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--glass-o, 0);
+  transition: opacity 0.35s ease;
+  background:
+    radial-gradient(
+      200px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, 0.24),
+      rgba(150, 190, 255, 0.1) 42%,
+      transparent 72%
+    ),
+    radial-gradient(
+      260px circle at calc(100% - var(--mx, 50%)) calc(100% - var(--my, 50%)),
+      rgba(120, 170, 255, 0.1),
+      transparent 65%
+    );
+}
+@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+  :is(
+    .glow-card,
+    header nav[aria-label],
+    .glass-dock,
+    .liquid-glass,
+    [role="tablist"][class],
+    #music > div > div
+  )::after {
+    display: none;
+  }
+}
