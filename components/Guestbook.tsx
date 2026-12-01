@@ -1,10 +1,11 @@
 "use client";
 
-import { Loader2, MessageCircle, Send } from "lucide-react";
-import { FormEvent, useEffect, useState } from "react";
+import { Loader2, MessageCircle, Send, Star } from "lucide-react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Reveal from "./Reveal";
 
-type Msg = { id: string; name: string; message: string; at: number };
+type Msg = { id: string; name: string; message: string; at: number; rating?: number };
+type Stats = { sum: number; count: number };
 
 const LOCAL_KEY = "kalldev-pesan-lokal";
 const NAME_KEY = "kalldev-pesan-nama";
@@ -30,6 +31,27 @@ function readLocal(): Msg[] {
   }
 }
 
+/** Deretan bintang (hanya tampilan). Mendukung nilai desimal untuk rata-rata. */
+function Stars({ value, size = 16 }: { value: number; size?: number }) {
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-label={`${value.toFixed(1)} dari 5 bintang`}>
+      {[1, 2, 3, 4, 5].map((i) => {
+        const fill = Math.max(0, Math.min(1, value - (i - 1)));
+        return (
+          <span key={i} className="relative inline-block" style={{ width: size, height: size }}>
+            <Star size={size} className="absolute inset-0 text-slate-600" />
+            <span className="absolute inset-0 overflow-hidden" style={{ width: `${fill * 100}%` }}>
+              <Star size={size} className="fill-amber-400 text-amber-400" />
+            </span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+const LABELS = ["", "Kurang", "Cukup", "Bagus", "Sangat bagus", "Luar biasa"];
+
 export default function Guestbook() {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [shared, setShared] = useState(true); // false = server belum diatur, pesan hanya lokal
@@ -41,6 +63,9 @@ export default function Guestbook() {
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [visible, setVisible] = useState(PAGE);
+  const [rating, setRating] = useState(0);
+  const [hover, setHover] = useState(0);
+  const [stats, setStats] = useState<Stats>({ sum: 0, count: 0 });
 
   useEffect(() => {
     try {
@@ -51,11 +76,12 @@ export default function Guestbook() {
     let alive = true;
     fetch("/api/pesan", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d: { configured?: boolean; messages?: Msg[] }) => {
+      .then((d: { configured?: boolean; messages?: Msg[]; stats?: Stats }) => {
         if (!alive) return;
         if (d.configured) {
           setShared(true);
           setMessages(d.messages ?? []);
+          setStats({ sum: d.stats?.sum ?? 0, count: d.stats?.count ?? 0 });
         } else {
           setShared(false);
           setMessages(readLocal());
@@ -81,6 +107,10 @@ export default function Guestbook() {
       setError("Nama dan pesan wajib diisi.");
       return;
     }
+    if (rating < 1) {
+      setError("Pilih bintang 1 sampai 5 dulu.");
+      return;
+    }
     setSending(true);
     setError("");
     setDone(false);
@@ -90,23 +120,25 @@ export default function Guestbook() {
         const res = await fetch("/api/pesan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: n, message: m, website }),
+          body: JSON.stringify({ name: n, message: m, rating, website }),
         });
         const d = (await res.json().catch(() => ({}))) as { error?: string; message?: Msg };
         if (!res.ok) throw new Error(d.error || "Gagal mengirim pesan.");
         added = d.message ?? null;
       } else {
-        added = { id: String(Date.now()), name: n, message: m, at: Date.now() };
+        added = { id: String(Date.now()), name: n, message: m, at: Date.now(), rating };
         const next = [added, ...readLocal()].slice(0, 50);
         localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
       }
       if (added) setMessages((prev) => [added as Msg, ...prev]);
+      if (shared) setStats((st) => ({ sum: st.sum + rating, count: st.count + 1 }));
       try {
         localStorage.setItem(NAME_KEY, n);
       } catch {
         /* abaikan */
       }
       setText("");
+      setRating(0);
       setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengirim pesan.");
@@ -114,6 +146,14 @@ export default function Guestbook() {
       setSending(false);
     }
   };
+
+  const summary = useMemo(() => {
+    if (shared) return stats;
+    const rated = messages.filter((m) => m.rating);
+    return { sum: rated.reduce((a, m) => a + (m.rating ?? 0), 0), count: rated.length };
+  }, [shared, stats, messages]);
+  const average = summary.count ? summary.sum / summary.count : 0;
+  const shown = hover || rating;
 
   const field =
     "w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-base text-white placeholder:text-slate-500 outline-none transition focus:border-blue-400/60 focus:bg-white/[0.07]";
@@ -145,6 +185,35 @@ export default function Guestbook() {
                 className={field}
               />
             </label>
+            <div>
+              <span className="mb-2 block text-sm font-medium uppercase tracking-wider text-slate-400">
+                Penilaian
+              </span>
+              <div className="flex items-center gap-3" onMouseLeave={() => setHover(0)}>
+                <div className="flex items-center gap-1" role="radiogroup" aria-label="Penilaian bintang">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      role="radio"
+                      aria-checked={rating === i}
+                      aria-label={`${i} bintang`}
+                      onMouseEnter={() => setHover(i)}
+                      onClick={() => setRating(i)}
+                      className="rounded-md p-0.5 transition hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
+                    >
+                      <Star
+                        size={30}
+                        className={`transition-colors ${
+                          i <= shown ? "fill-amber-400 text-amber-400" : "text-slate-600"
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+                <span className="text-sm text-slate-400">{LABELS[shown] ?? ""}</span>
+              </div>
+            </div>
             <label className="block">
               <span className="mb-2 flex items-center justify-between text-sm font-medium uppercase tracking-wider text-slate-400">
                 Pesan
@@ -192,6 +261,15 @@ export default function Guestbook() {
 
         <Reveal delay={0.08}>
           <div className="space-y-3">
+            {summary.count > 0 && (
+              <div className="glow-card flex items-center gap-5 p-5">
+                <span className="text-5xl font-bold leading-none text-white">{average.toFixed(1)}</span>
+                <div>
+                  <Stars value={average} size={20} />
+                  <p className="mt-1 text-sm text-slate-400">dari {summary.count} penilaian</p>
+                </div>
+              </div>
+            )}
             {loading && (
               <div className="glow-card flex items-center justify-center gap-2 p-6 text-slate-400">
                 <Loader2 size={18} className="animate-spin" /> Memuat pesan...
@@ -213,6 +291,11 @@ export default function Guestbook() {
                     <h3 className="truncate font-semibold text-white">{m.name}</h3>
                     <time className="text-xs text-slate-500">{ago(m.at)}</time>
                   </div>
+                  {m.rating ? (
+                    <div className="mt-1">
+                      <Stars value={m.rating} size={14} />
+                    </div>
+                  ) : null}
                   <p className="mt-1 whitespace-pre-line break-words text-slate-300">{m.message}</p>
                 </div>
               </article>
