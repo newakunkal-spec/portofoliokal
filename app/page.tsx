@@ -3,12 +3,14 @@ import path from "node:path";
 import Contact from "@/components/Contact";
 import Education from "@/components/Education";
 import Footer from "@/components/Footer";
+import Guestbook from "@/components/Guestbook";
 import Hero from "@/components/Hero";
 import Music from "@/components/Music";
 import MusicProvider, { type Track } from "@/components/MusicProvider";
 import Navbar from "@/components/Navbar";
 import Portfolio from "@/components/Portfolio";
 import Starfield from "@/components/Starfield";
+import SmoothScroll from "@/components/SmoothScroll";
 import Stats from "@/components/Stats";
 import { site } from "@/data/site";
 
@@ -49,6 +51,7 @@ export default function Home() {
     <>
       <div className="bg-space fixed inset-0 -z-20" aria-hidden="true" />
       <Starfield />
+      <SmoothScroll />
       <MusicProvider tracks={tracks}>
       <Navbar />
       <main>
@@ -60,9 +63,12 @@ export default function Home() {
         </div>
         <Portfolio />
         <Contact />
+        <Guestbook />
       </main>
       </MusicProvider>
       <Footer />
+      {/* Ruang agar dock menu bawah (HP) tidak menutupi footer */}
+      <div className="h-24 lg:hidden" aria-hidden="true" />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
