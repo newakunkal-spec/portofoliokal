@@ -13,8 +13,10 @@ export const runtime = "nodejs";
 const KEY = "kalldev:pesan";
 const MAX_KEEP = 200;
 const SHOW = 50;
+const SUM_KEY = "kalldev:rating:sum";
+const COUNT_KEY = "kalldev:rating:count";
 
-type Stored = { id: string; name: string; message: string; at: number };
+type Stored = { id: string; name: string; message: string; at: number; rating?: number };
 
 function config() {
   const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
@@ -49,7 +51,9 @@ export async function GET() {
         /* lewati data rusak */
       }
     }
-    return NextResponse.json({ configured: true, messages });
+    const st = (await redis(["MGET", SUM_KEY, COUNT_KEY])) as (string | null)[];
+    const stats = { sum: Number(st?.[0] ?? 0) || 0, count: Number(st?.[1] ?? 0) || 0 };
+    return NextResponse.json({ configured: true, messages, stats });
   } catch {
     return NextResponse.json({ configured: true, messages: [], error: "gagal_memuat" });
   }
@@ -59,7 +63,7 @@ export async function POST(req: Request) {
   if (!config()) {
     return NextResponse.json({ error: "not_configured" }, { status: 503 });
   }
-  let body: { name?: unknown; message?: unknown; website?: unknown };
+  let body: { name?: unknown; message?: unknown; rating?: unknown; website?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -83,6 +87,10 @@ export async function POST(req: Request) {
   if (!name || !message) {
     return NextResponse.json({ error: "Nama dan pesan wajib diisi." }, { status: 400 });
   }
+  const rating = Math.round(Number(body.rating));
+  if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+    return NextResponse.json({ error: "Pilih bintang 1 sampai 5." }, { status: 400 });
+  }
 
   try {
     // Batas kirim: 1 pesan per 20 detik per pengunjung
@@ -95,9 +103,11 @@ export async function POST(req: Request) {
         { status: 429 }
       );
     }
-    const item: Stored = { id: randomUUID(), name, message, at: Date.now() };
+    const item: Stored = { id: randomUUID(), name, message, at: Date.now(), rating };
     await redis(["LPUSH", KEY, JSON.stringify(item)]);
     await redis(["LTRIM", KEY, 0, MAX_KEEP - 1]);
+    await redis(["INCRBY", SUM_KEY, rating]);
+    await redis(["INCR", COUNT_KEY]);
     return NextResponse.json({ ok: true, message: item });
   } catch {
     return NextResponse.json({ error: "Gagal menyimpan pesan." }, { status: 500 });
