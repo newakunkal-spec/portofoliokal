@@ -3,6 +3,7 @@ import path from "node:path";
 import Contact from "@/components/Contact";
 import Education from "@/components/Education";
 import Footer from "@/components/Footer";
+import GlassPointer from "@/components/GlassPointer";
 import Guestbook from "@/components/Guestbook";
 import Hero from "@/components/Hero";
 import Music from "@/components/Music";
@@ -52,6 +53,7 @@ export default function Home() {
       <div className="bg-space fixed inset-0 -z-20" aria-hidden="true" />
       <Starfield />
       <SmoothScroll />
+      <GlassPointer />
       <MusicProvider tracks={tracks}>
       <Navbar />
       <main>
