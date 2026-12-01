@@ -20,7 +20,6 @@ import {
   useSphericalJoint,
   type RapierRigidBody,
 } from "@react-three/rapier";
-import { MeshLineGeometry, MeshLineMaterial } from "meshline";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
@@ -39,7 +38,16 @@ const DEPTH = 0.04;
 const ANCHOR_Y = 1.45; // titik tali menempel di badan kartu
 const CARD_TOP_Y = 1.05;
 const CARD_CENTER_Y = CARD_TOP_Y - CARD_H / 2;
-const ROPE = 0.35; // panjang tiap ruas tali (3 ruas)
+const ROPE = 0.55; // panjang tiap ruas tali (3 ruas)
+
+// Tali digambar sebagai pita dengan lebar tetap, dan gambar tali dipetakan dengan
+// proporsi aslinya (tidak ditekan/gepeng).
+const STRAP_W = 0.2; // lebar tali (satuan dunia)
+// Posisi awal tulisan "DEVELOPER WEB APK" pada lanyard.jpg (0 = tepi kiri, 1 = tepi kanan).
+// Jika gambar tali diganti, sesuaikan angka ini agar tulisan yang diinginkan tampil di bagian yang terlihat.
+const STRAP_START_U = 3214 / 4096;
+// Tulisan mulai pada jarak segini (satuan dunia) dari titik gantung di atas layar.
+const STRAP_START_D = 0.66;
 const FOV = 20;
 const TAN_HALF_FOV = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 
@@ -214,29 +222,31 @@ function Band({ front, back, strap, strapRepeat, isMobile, origin }: BandProps) 
     return { body, face: faceGeometry(CARD_W, CARD_H, 0.07) };
   }, []);
 
-  const lineGeometry = useMemo(() => new MeshLineGeometry(), []);
-  const lineMaterial = useMemo(
-    () =>
-      new MeshLineMaterial({
-        color: new THREE.Color("white"),
-        depthTest: false,
-        resolution: new THREE.Vector2(...(isMobile ? [1000, 2000] : [1000, 1000])),
-        useMap: 1,
-        map: strapTex,
-        repeat: new THREE.Vector2(strapRepeat, 1),
-        lineWidth: 1,
-      }),
-    [strapTex, strapRepeat, isMobile]
-  );
+  // Pita tali: deretan titik sepanjang kurva, tiap titik punya sisi kiri & kanan
+  const ribbonN = isMobile ? 16 : 32;
+  const ribbon = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute(
+      "position",
+      new THREE.BufferAttribute(new Float32Array(ribbonN * 2 * 3), 3)
+    );
+    g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(ribbonN * 2 * 2), 2));
+    const idx: number[] = [];
+    for (let i = 0; i < ribbonN - 1; i++) {
+      const a = i * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    g.setIndex(idx);
+    return g;
+  }, [ribbonN]);
 
   useEffect(
     () => () => {
-      lineGeometry.dispose();
-      lineMaterial.dispose();
+      ribbon.dispose();
       geo.body.dispose();
       geo.face.dispose();
     },
-    [lineGeometry, lineMaterial, geo]
+    [ribbon, geo]
   );
 
   useRopeJoint(fixed, j1, [[0, 0, 0], [0, 0, 0], ROPE]);
@@ -305,7 +315,36 @@ function Band({ front, back, strap, strapRepeat, isMobile, origin }: BandProps) 
     curve.points[1].copy(p2);
     curve.points[2].copy(p1);
     curve.points[3].copy(fixed.current.translation() as THREE.Vector3);
-    lineGeometry.setPoints(curve.getPoints(isMobile ? 16 : 32));
+
+    // Bangun pita tali. pts[0] = ujung kartu, pts[last] = titik gantung (atas).
+    const pts = curve.getPoints(ribbonN - 1);
+    const img = strapTex.image as { width: number; height: number } | undefined;
+    const aspect = img ? img.width / img.height : 45;
+    const perU = 1 / (STRAP_W * aspect); // kenaikan u per satuan panjang = proporsi asli gambar
+    const u0 = STRAP_START_U - STRAP_START_D * perU;
+    const pos = ribbon.attributes.position as THREE.BufferAttribute;
+    const uv = ribbon.attributes.uv as THREE.BufferAttribute;
+    let dist = 0;
+    for (let i = 0; i < ribbonN; i++) {
+      const p = pts[ribbonN - 1 - i]; // dari atas ke kartu
+      const prev = pts[ribbonN - 1 - Math.max(i - 1, 0)];
+      const next = pts[ribbonN - 1 - Math.min(i + 1, ribbonN - 1)];
+      if (i > 0) dist += p.distanceTo(prev);
+      let tx = next.x - prev.x;
+      let ty = next.y - prev.y;
+      const len = Math.hypot(tx, ty) || 1;
+      tx /= len;
+      ty /= len;
+      const px = (-ty * STRAP_W) / 2; // tegak lurus arah tali, di bidang layar
+      const py = (tx * STRAP_W) / 2;
+      const u = u0 + dist * perU;
+      pos.setXYZ(i * 2, p.x - px, p.y - py, p.z);
+      pos.setXYZ(i * 2 + 1, p.x + px, p.y + py, p.z);
+      uv.setXY(i * 2, u, 0);
+      uv.setXY(i * 2 + 1, u, 1);
+    }
+    pos.needsUpdate = true;
+    uv.needsUpdate = true;
 
     ang.copy(card.current.angvel() as THREE.Vector3);
     rot.copy(card.current.rotation() as unknown as THREE.Vector3);
@@ -405,12 +444,9 @@ function Band({ front, back, strap, strapRepeat, isMobile, origin }: BandProps) 
         </RigidBody>
       </group>
 
-      <mesh
-        ref={band}
-        geometry={lineGeometry}
-        material={lineMaterial}
-        frustumCulled={false}
-      />
+      <mesh geometry={ribbon} frustumCulled={false}>
+        <meshBasicMaterial map={strapTex} side={THREE.DoubleSide} toneMapped={false} />
+      </mesh>
     </>
   );
 }
