@@ -36,8 +36,23 @@ body {
 /* Kartu dengan border bercahaya berputar */
 .glow-card {
   position: relative;
+  isolation: isolate;
   border-radius: 28px;
-  background: rgba(9, 15, 38, 0.78);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 45%, rgba(255, 255, 255, 0.05)),
+    rgba(10, 18, 48, 0.42);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 22px rgba(255, 255, 255, 0.04),
+    0 12px 40px rgba(0, 0, 0, 0.3);
+}
+@media (max-width: 767px) {
+  .glow-card {
+    -webkit-backdrop-filter: blur(10px) saturate(160%);
+    backdrop-filter: blur(10px) saturate(160%);
+  }
 }
 .glow-card::before {
   content: "";
@@ -93,4 +108,76 @@ body {
 }
 .loader-failsafe {
   animation: loader-away 0.4s ease 15s forwards;
+}
+
+
+/* ============================================================
+   LIQUID GLASS
+   Kaca bening yang mengaburkan latar di belakangnya, dengan
+   pantulan cahaya di tepi dan kilau di sudut.
+   Dipasang lewat CSS (tanpa mengubah komponen) pada:
+     - navbar (laptop dan HP)
+     - menu dropdown HP
+     - tab Web / APK / Tech Stack
+     - panel Musik
+   Kelas .liquid-glass juga bisa dipakai di elemen lain.
+   ============================================================ */
+:is(
+  .liquid-glass,
+  header nav[aria-label],
+  header > ul[class],
+  [role="tablist"][class],
+  #music > div > div
+) {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.04) 40%, rgba(255, 255, 255, 0.09) 100%),
+    rgba(14, 24, 60, 0.3);
+  -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.08);
+  backdrop-filter: blur(22px) saturate(190%) brightness(1.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1),
+    inset 1px 0 0 rgba(255, 255, 255, 0.12),
+    inset -1px 0 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 26px rgba(255, 255, 255, 0.07),
+    0 10px 40px rgba(0, 0, 0, 0.4);
+}
+/* Kilau cahaya: terang di kiri atas, kebiruan di kanan bawah */
+:is(
+  .liquid-glass,
+  header nav[aria-label],
+  header > ul[class],
+  [role="tablist"][class],
+  #music > div > div
+)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 10% 0%, rgba(255, 255, 255, 0.3), transparent 55%),
+    radial-gradient(90% 70% at 100% 100%, rgba(120, 170, 255, 0.2), transparent 60%);
+}
+/* Menu dropdown HP: lebih pekat agar teks menu tetap jelas di atas konten */
+header > ul[class] {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 40%, rgba(255, 255, 255, 0.08) 100%),
+    rgba(10, 16, 42, 0.58);
+}
+@media (max-width: 767px) {
+  :is(
+    .liquid-glass,
+    header nav[aria-label],
+    header > ul[class],
+    [role="tablist"][class],
+    #music > div > div
+  ) {
+    -webkit-backdrop-filter: blur(16px) saturate(180%) brightness(1.06);
+    backdrop-filter: blur(16px) saturate(180%) brightness(1.06);
+  }
 }
