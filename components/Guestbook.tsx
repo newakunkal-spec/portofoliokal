@@ -1,0 +1,234 @@
+"use client";
+
+import { Loader2, MessageCircle, Send } from "lucide-react";
+import { FormEvent, useEffect, useState } from "react";
+import Reveal from "./Reveal";
+
+type Msg = { id: string; name: string; message: string; at: number };
+
+const LOCAL_KEY = "kalldev-pesan-lokal";
+const NAME_KEY = "kalldev-pesan-nama";
+const PAGE = 6;
+
+function ago(at: number) {
+  const s = Math.max(1, Math.round((Date.now() - at) / 1000));
+  if (s < 60) return "baru saja";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} menit lalu`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} jam lalu`;
+  const d = Math.round(h / 24);
+  if (d < 30) return `${d} hari lalu`;
+  return new Date(at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function readLocal(): Msg[] {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
+export default function Guestbook() {
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [shared, setShared] = useState(true); // false = server belum diatur, pesan hanya lokal
+  const [loading, setLoading] = useState(true);
+  const [name, setName] = useState("");
+  const [text, setText] = useState("");
+  const [website, setWebsite] = useState(""); // kolom jebakan bot
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const [visible, setVisible] = useState(PAGE);
+
+  useEffect(() => {
+    try {
+      setName(localStorage.getItem(NAME_KEY) ?? "");
+    } catch {
+      /* abaikan */
+    }
+    let alive = true;
+    fetch("/api/pesan", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { configured?: boolean; messages?: Msg[] }) => {
+        if (!alive) return;
+        if (d.configured) {
+          setShared(true);
+          setMessages(d.messages ?? []);
+        } else {
+          setShared(false);
+          setMessages(readLocal());
+        }
+      })
+      .catch(() => {
+        if (!alive) return;
+        setShared(false);
+        setMessages(readLocal());
+      })
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (sending) return;
+    const n = name.trim();
+    const m = text.trim();
+    if (!n || !m) {
+      setError("Nama dan pesan wajib diisi.");
+      return;
+    }
+    setSending(true);
+    setError("");
+    setDone(false);
+    try {
+      let added: Msg | null = null;
+      if (shared) {
+        const res = await fetch("/api/pesan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: n, message: m, website }),
+        });
+        const d = (await res.json().catch(() => ({}))) as { error?: string; message?: Msg };
+        if (!res.ok) throw new Error(d.error || "Gagal mengirim pesan.");
+        added = d.message ?? null;
+      } else {
+        added = { id: String(Date.now()), name: n, message: m, at: Date.now() };
+        const next = [added, ...readLocal()].slice(0, 50);
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
+      }
+      if (added) setMessages((prev) => [added as Msg, ...prev]);
+      try {
+        localStorage.setItem(NAME_KEY, n);
+      } catch {
+        /* abaikan */
+      }
+      setText("");
+      setDone(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengirim pesan.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const field =
+    "w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-base text-white placeholder:text-slate-500 outline-none transition focus:border-blue-400/60 focus:bg-white/[0.07]";
+
+  return (
+    <section id="pesan" className="mx-auto max-w-6xl px-5 pb-28 pt-4 lg:pb-24">
+      <Reveal>
+        <div className="text-center">
+          <h2 className="text-4xl font-bold tracking-tight text-white sm:text-5xl">Pesan</h2>
+          <p className="mx-auto mt-4 max-w-xl text-lg leading-8 text-slate-400">
+            Tinggalkan nama dan pesan untuk saya. Pesanmu akan muncul di sini.
+          </p>
+        </div>
+      </Reveal>
+
+      <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <Reveal>
+          <form onSubmit={submit} className="glow-card space-y-4 p-6" noValidate>
+            <label className="block">
+              <span className="mb-2 block text-sm font-medium uppercase tracking-wider text-slate-400">
+                Nama
+              </span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={30}
+                autoComplete="name"
+                placeholder="Nama kamu"
+                className={field}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-2 flex items-center justify-between text-sm font-medium uppercase tracking-wider text-slate-400">
+                Pesan
+                <span className="normal-case tracking-normal text-slate-500">{text.length}/280</span>
+              </span>
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                maxLength={280}
+                rows={4}
+                placeholder="Tulis pesan kamu di sini..."
+                className={`${field} resize-none`}
+              />
+            </label>
+            {/* Kolom jebakan bot: tersembunyi dari manusia */}
+            <input
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="absolute -left-[9999px] h-0 w-0 opacity-0"
+            />
+            {error && (
+              <p role="alert" className="text-sm text-rose-300">
+                {error}
+              </p>
+            )}
+            {done && !error && <p className="text-sm text-emerald-300">Terima kasih, pesanmu terkirim!</p>}
+            <button
+              type="submit"
+              disabled={sending}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-brand px-8 py-4 text-base font-semibold text-white shadow-[0_10px_40px_rgba(47,109,246,0.35)] transition hover:bg-blue-500 disabled:opacity-60"
+            >
+              {sending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+              {sending ? "Mengirim..." : "Kirim pesan"}
+            </button>
+            {!shared && !loading && (
+              <p className="text-xs leading-5 text-slate-500">
+                Mode lokal: server pesan belum diaktifkan, jadi pesan hanya tersimpan di perangkat ini.
+              </p>
+            )}
+          </form>
+        </Reveal>
+
+        <Reveal delay={0.08}>
+          <div className="space-y-3">
+            {loading && (
+              <div className="glow-card flex items-center justify-center gap-2 p-6 text-slate-400">
+                <Loader2 size={18} className="animate-spin" /> Memuat pesan...
+              </div>
+            )}
+            {!loading && messages.length === 0 && (
+              <div className="glow-card flex flex-col items-center gap-3 p-8 text-center text-slate-400">
+                <MessageCircle size={28} className="text-blue-400" />
+                Belum ada pesan. Jadilah yang pertama!
+              </div>
+            )}
+            {messages.slice(0, visible).map((m) => (
+              <article key={m.id} className="glow-card flex gap-4 p-5">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blue-500/15 text-lg font-bold uppercase text-blue-300">
+                  {m.name.trim().charAt(0) || "?"}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <h3 className="truncate font-semibold text-white">{m.name}</h3>
+                    <time className="text-xs text-slate-500">{ago(m.at)}</time>
+                  </div>
+                  <p className="mt-1 whitespace-pre-line break-words text-slate-300">{m.message}</p>
+                </div>
+              </article>
+            ))}
+            {messages.length > visible && (
+              <button
+                type="button"
+                onClick={() => setVisible((v) => v + PAGE)}
+                className="w-full rounded-full border border-white/15 bg-white/[0.04] px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+              >
+                Lihat lebih banyak
+              </button>
+            )}
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
