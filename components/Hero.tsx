@@ -25,7 +25,7 @@ export default function Hero() {
       {/* Ruang kosong untuk kartu di HP (kartu sendiri digambar oleh kanvas di belakang) */}
       <div className="relative -mt-28 h-[520px] sm:h-[560px] lg:hidden">
         <p className="pointer-events-none absolute inset-x-0 bottom-0 text-center text-xs text-slate-400">
-          Ketuk kartu untuk melihat sisi belakang
+          Ketuk kartu untuk membalik · tarik untuk menggerakkan
         </p>
       </div>
 
