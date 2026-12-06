@@ -42,10 +42,28 @@ export default function SpotifyEmbed({ url }: { url: string }) {
   pauseRef.current = pauseForExternal;
   const parsed = useMemo(() => parse(url), [url]);
   const [fallback, setFallback] = useState(false);
+  const [near, setNear] = useState(false);
+
+  // Muat Spotify hanya saat bagian musik hampir terlihat (halaman awal lebih ringan)
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          setNear(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "600px" }
+    );
+    io.observe(host);
+    return () => io.disconnect();
+  }, [parsed, fallback]);
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!parsed || !host) return;
+    if (!parsed || !host || !near) return;
     const w = window as SpotifyWindow;
     let cancelled = false;
     let controller: SpotifyController | undefined;
@@ -92,7 +110,7 @@ export default function SpotifyEmbed({ url }: { url: string }) {
       }
       host.innerHTML = "";
     };
-  }, [parsed]);
+  }, [parsed, near]);
 
   if (!parsed) {
     return (
