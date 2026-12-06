@@ -297,3 +297,39 @@ header > ul[class] {
     display: none;
   }
 }
+
+/* ============================================================
+   PERFORMA HP: kurangi efek berat agar tidak lag
+   (blur latar & animasi border di banyak kartu sangat berat di HP)
+   ============================================================ */
+@media (max-width: 767px) {
+  .glow-card {
+    background:
+      linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 45%, rgba(255, 255, 255, 0.05)),
+      rgba(10, 18, 48, 0.78);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .glow-card::before {
+    animation: none;
+  }
+  :is(
+    .liquid-glass,
+    header nav[aria-label],
+    header > ul[class],
+    [role="tablist"][class],
+    #music > div > div
+  ) {
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  .glass-dock {
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  .glass-lens {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    will-change: auto;
+  }
+}
