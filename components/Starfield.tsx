@@ -22,6 +22,7 @@ export default function Starfield() {
     if (!g) return;
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mobile = window.matchMedia("(max-width: 767px)").matches;
     let stars: Star[] = [];
     const meteors: Meteor[] = [];
     let w = 0;
@@ -40,7 +41,7 @@ export default function Starfield() {
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 2);
       w = window.innerWidth;
       h = window.innerHeight;
       canvas.width = w * dpr;
@@ -70,6 +71,11 @@ export default function Starfield() {
     };
 
     const draw = (t: number) => {
+      // HP: gambar sekitar 30 fps saja agar hemat baterai dan tidak lag
+      if (!reduce && mobile && t - last < 30) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
       const dt = Math.min((t - last) / 1000 || 0, 0.05);
       last = t;
       g.clearRect(0, 0, w, h);
@@ -95,7 +101,7 @@ export default function Starfield() {
       if (!reduce) {
         // Meteor
         nextMeteor -= dt;
-        if (nextMeteor <= 0 && meteors.length < 3) {
+        if (nextMeteor <= 0 && meteors.length < (mobile ? 2 : 3)) {
           spawnMeteor();
           nextMeteor = rand(1.5, 4.5);
         }
