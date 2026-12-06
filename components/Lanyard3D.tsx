@@ -79,14 +79,31 @@ function faceGeometry(w: number, h: number, r: number) {
 }
 
 export default function Lanyard3D(props: Props) {
+  // HP: resolusi dibatasi dan animasi dijeda saat hero tidak terlihat (lebih ringan, tidak lag)
+  const lowEnd = useMemo(
+    () => typeof window !== "undefined" && window.innerWidth < 768,
+    []
+  );
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const host = document.getElementById("home");
+    if (!host) return;
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), {
+      rootMargin: "120px",
+    });
+    io.observe(host);
+    return () => io.disconnect();
+  }, []);
+
   return (
     <div className="h-full w-full">
       <Canvas
         flat
+        frameloop={visible ? "always" : "never"}
         eventPrefix="client"
         camera={{ position: [0, 0, 20], fov: FOV }}
-        dpr={[1, 2]}
-        gl={{ alpha: true, antialias: true }}
+        dpr={lowEnd ? [1, 1.5] : [1, 2]}
+        gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
         onCreated={({ gl, events }) => {
           gl.setClearColor(new THREE.Color(0x000000), 0);
           // Kanvas tidak menangkap pointer; event dibaca dari section hero.
@@ -98,7 +115,7 @@ export default function Lanyard3D(props: Props) {
         <Suspense fallback={null}>
           <Scene {...props} />
         </Suspense>
-        <Environment blur={0.75}>
+        <Environment blur={0.75} resolution={lowEnd ? 64 : 256}>
           <Lightformer intensity={2} color="white" position={[0, -1, 5]} rotation={[0, 0, Math.PI / 3]} scale={[100, 0.1, 1]} />
           <Lightformer intensity={3} color="white" position={[-1, -1, 1]} rotation={[0, 0, Math.PI / 3]} scale={[100, 0.1, 1]} />
           <Lightformer intensity={3} color="white" position={[1, 1, 1]} rotation={[0, 0, Math.PI / 3]} scale={[100, 0.1, 1]} />
@@ -148,6 +165,7 @@ function Scene({ front, back, strap, strapRepeat = -1, gravity = [0, -40, 0] }: 
         strap={strap}
         strapRepeat={strapRepeat}
         isMobile={mobile}
+        cardPx={qCard}
         origin={[originX, originY, 0]}
       />
     </Physics>
@@ -160,10 +178,12 @@ type BandProps = {
   strap: string;
   strapRepeat: number;
   isMobile: boolean;
+  /** Tinggi kartu di layar (px), dipakai untuk area sentuh di HP. */
+  cardPx: number;
   origin: [number, number, number];
 };
 
-function Band({ front, back, strap, strapRepeat, isMobile, origin }: BandProps) {
+function Band({ front, back, strap, strapRepeat, isMobile, cardPx, origin }: BandProps) {
   const maxSpeed = 50;
   const minSpeed = 0;
 
@@ -181,6 +201,12 @@ function Band({ front, back, strap, strapRepeat, isMobile, origin }: BandProps) 
   const flip = useRef({ angle: 0, vel: 0, target: 0 });
   const downInfo = useRef<{ x: number; y: number; t: number } | null>(null);
 
+  // Area sentuh kartu di layar (HP): jika sentuhan dimulai di sini, scroll halaman
+  // dicegah supaya kartu bisa ditarik; di luar area ini halaman tetap bisa di-scroll.
+  const bodyMesh = useRef<THREE.Mesh>(null);
+  const hit = useRef({ cx: -9999, cy: -9999, w: 0, h: 0 });
+  const wp = useMemo(() => new THREE.Vector3(), []);
+
   const vec = useMemo(() => new THREE.Vector3(), []);
   const ang = useMemo(() => new THREE.Vector3(), []);
   const rot = useMemo(() => new THREE.Vector3(), []);
@@ -191,12 +217,12 @@ function Band({ front, back, strap, strapRepeat, isMobile, origin }: BandProps) 
   useMemo(() => {
     for (const t of [frontTex, backTex]) {
       t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 16;
+      t.anisotropy = isMobile ? 4 : 16;
     }
     strapTex.colorSpace = THREE.SRGBColorSpace;
     strapTex.wrapS = strapTex.wrapT = THREE.RepeatWrapping;
     strapTex.anisotropy = 8;
-  }, [frontTex, backTex, strapTex]);
+  }, [frontTex, backTex, strapTex, isMobile]);
 
   const [curve] = useState(() => {
     const c = new THREE.CatmullRomCurve3([
@@ -262,6 +288,23 @@ function Band({ front, back, strap, strapRepeat, isMobile, origin }: BandProps) 
     };
   }, [hovered, dragged]);
 
+  // HP: sentuhan yang mulai di atas kartu tidak men-scroll halaman (kartu bisa ditarik)
+  useEffect(() => {
+    if (!isMobile) return;
+    const host = document.getElementById("home");
+    if (!host) return;
+    const onTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      const h = hit.current;
+      if (!t || e.touches.length > 1) return;
+      if (Math.abs(t.clientX - h.cx) < h.w / 2 && Math.abs(t.clientY - h.cy) < h.h / 2) {
+        if (e.cancelable) e.preventDefault();
+      }
+    };
+    host.addEventListener("touchstart", onTouchStart, { passive: false });
+    return () => host.removeEventListener("touchstart", onTouchStart);
+  }, [isMobile]);
+
   // Lepas kartu walau pointer dilepas di luar kartu / dibatalkan browser
   useEffect(() => {
     if (!dragged) return;
@@ -284,6 +327,17 @@ function Band({ front, back, strap, strapRepeat, isMobile, origin }: BandProps) 
 
     if (!fixed.current || !j1.current || !j2.current || !j3.current || !card.current) {
       return;
+    }
+
+    // Perbarui area sentuh kartu (hanya HP)
+    if (isMobile && bodyMesh.current) {
+      bodyMesh.current.getWorldPosition(wp).project(state.camera);
+      const r = state.gl.domElement.getBoundingClientRect();
+      const h = hit.current;
+      h.cx = r.left + (wp.x * 0.5 + 0.5) * r.width;
+      h.cy = r.top + (-wp.y * 0.5 + 0.5) * r.height;
+      h.w = ((cardPx * CARD_W) / CARD_H) * 1.18;
+      h.h = cardPx * 1.1;
     }
 
     if (dragged) {
@@ -401,8 +455,6 @@ function Band({ front, back, strap, strapRepeat, isMobile, origin }: BandProps) 
             onPointerDown={(e) => {
               const ne = e.nativeEvent as PointerEvent;
               downInfo.current = { x: ne.clientX, y: ne.clientY, t: performance.now() };
-              // Di HP kartu tidak bisa ditarik (agar scroll halaman tidak terganggu); hanya bisa diketuk.
-              if (isMobile || ne.pointerType === "touch") return;
               const cap = e.target as unknown as {
                 setPointerCapture?: (id: number) => void;
               };
@@ -415,7 +467,7 @@ function Band({ front, back, strap, strapRepeat, isMobile, origin }: BandProps) 
             {/* Badan + kedua sisi kartu: berputar saat dibalik */}
             <group ref={flipGroup}>
             {/* Badan kartu */}
-            <mesh geometry={geo.body} position={[0, CARD_CENTER_Y, 0]}>
+            <mesh ref={bodyMesh} geometry={geo.body} position={[0, CARD_CENTER_Y, 0]}>
               <meshStandardMaterial color="#0b1230" roughness={0.6} metalness={0.2} />
             </mesh>
             {/* Sisi depan */}
