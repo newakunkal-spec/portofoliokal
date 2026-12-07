@@ -196,7 +196,7 @@ function Band({ front, back, strap, strapRepeat, isMobile, cardPx, origin }: Ban
   const lerp1 = useRef<THREE.Vector3 | null>(null);
   const lerp2 = useRef<THREE.Vector3 | null>(null);
 
-  // Animasi membalik kartu (pegas): angle mengejar target, tiap klik target += 180 derajat
+  // Animasi membalik kartu (pegas): angle mengejar target; tiap klik bergantian 0 <-> 180 derajat (tali terpilin lalu terurai)
   const flipGroup = useRef<THREE.Group>(null);
   const flip = useRef({ angle: 0, vel: 0, target: 0 });
   const downInfo = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -223,6 +223,15 @@ function Band({ front, back, strap, strapRepeat, isMobile, cardPx, origin }: Ban
     strapTex.wrapS = strapTex.wrapT = THREE.RepeatWrapping;
     strapTex.anisotropy = 8;
   }, [frontTex, backTex, strapTex, isMobile]);
+
+  // Sisi belakang tali: tekstur yang sama, dibalik vertikal agar tulisan terbaca benar saat terlihat dari belakang
+  const strapBack = useMemo(() => {
+    const t = strapTex.clone();
+    t.repeat.y = -1;
+    t.offset.y = 1;
+    t.needsUpdate = true;
+    return t;
+  }, [strapTex]);
 
   const [curve] = useState(() => {
     const c = new THREE.CatmullRomCurve3([
@@ -260,7 +269,7 @@ function Band({ front, back, strap, strapRepeat, isMobile, cardPx, origin }: Ban
     const idx: number[] = [];
     for (let i = 0; i < ribbonN - 1; i++) {
       const a = i * 2;
-      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
     }
     g.setIndex(idx);
     return g;
@@ -389,11 +398,16 @@ function Band({ front, back, strap, strapRepeat, isMobile, cardPx, origin }: Ban
       const len = Math.hypot(tx, ty) || 1;
       tx /= len;
       ty /= len;
-      const px = (-ty * STRAP_W) / 2; // tegak lurus arah tali, di bidang layar
-      const py = (tx * STRAP_W) / 2;
+      // Tali terpilin mengikuti putaran kartu: 0 di titik gantung, penuh di ujung kartu
+      const twist = -f.angle * (i / (ribbonN - 1));
+      const c = Math.cos(twist);
+      const sn = Math.sin(twist);
+      const px = ((-ty * STRAP_W) / 2) * c; // tegak lurus arah tali
+      const py = ((tx * STRAP_W) / 2) * c;
+      const pz = (STRAP_W / 2) * sn;
       const u = u0 + dist * perU;
-      pos.setXYZ(i * 2, p.x - px, p.y - py, p.z);
-      pos.setXYZ(i * 2 + 1, p.x + px, p.y + py, p.z);
+      pos.setXYZ(i * 2, p.x - px, p.y - py, p.z - pz);
+      pos.setXYZ(i * 2 + 1, p.x + px, p.y + py, p.z + pz);
       uv.setXY(i * 2, u, 0);
       uv.setXY(i * 2 + 1, u, 1);
     }
@@ -449,7 +463,7 @@ function Band({ front, back, strap, strapRepeat, isMobile, cardPx, origin }: Ban
                 Math.hypot(ne.clientX - d.x, ne.clientY - d.y) < 8 &&
                 performance.now() - d.t < 500
               ) {
-                flip.current.target += Math.PI;
+                flip.current.target = flip.current.target === 0 ? Math.PI : 0;
               }
             }}
             onPointerDown={(e) => {
@@ -496,8 +510,12 @@ function Band({ front, back, strap, strapRepeat, isMobile, cardPx, origin }: Ban
         </RigidBody>
       </group>
 
+      {/* Tali: sisi depan dan sisi belakang (terlihat saat tali terpilin) */}
       <mesh geometry={ribbon} frustumCulled={false}>
-        <meshBasicMaterial map={strapTex} side={THREE.DoubleSide} toneMapped={false} />
+        <meshBasicMaterial map={strapTex} side={THREE.FrontSide} toneMapped={false} />
+      </mesh>
+      <mesh geometry={ribbon} frustumCulled={false}>
+        <meshBasicMaterial map={strapBack} side={THREE.BackSide} toneMapped={false} />
       </mesh>
     </>
   );
