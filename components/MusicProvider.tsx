@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { site } from "@/data/site";
 import { isSoundOn, playTick, setSoundOn } from "@/lib/sound";
@@ -31,6 +32,13 @@ type MusicCtx = {
   prev: () => void;
   /** Dipanggil saat pemutar Spotify mulai memutar, supaya musik latar berhenti. */
   pauseForExternal: () => void;
+  /** Layar loading sudah selesai dan halaman tampil penuh. */
+  revealed: boolean;
+  /** Daftar lagu, lagu yang sedang dipilih, dan pemilih lagu (playlist). */
+  tracks: Track[];
+  index: number;
+  select: (i: number) => void;
+  audioRef: RefObject<HTMLAudioElement>;
 };
 
 const Ctx = createContext<MusicCtx | null>(null);
@@ -41,9 +49,6 @@ export function useMusic() {
   return c;
 }
 
-// Browser hanya mengizinkan suara setelah pengunjung berinteraksi dengan halaman.
-const GESTURE_EVENTS = ["pointerdown", "pointerup", "touchend", "keydown", "click"];
-
 export default function MusicProvider({
   children,
   tracks,
@@ -53,14 +58,13 @@ export default function MusicProvider({
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const resumeAfterChange = useRef(false);
-  const startRef = useRef<null | (() => Promise<boolean>)>(null);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [available, setAvailable] = useState(tracks.length > 0);
   const [soundOn, setSoundOnState] = useState(true);
-  const [loading, setLoading] = useState(true);
-  // true = browser memblokir musik otomatis; musik mulai pada ketukan pertama
-  const [blocked, setBlocked] = useState(false);
+  // loading -> reveal (ikon berpencar, halaman bisa di-scroll) -> done
+  const [phase, setPhase] = useState<"loading" | "reveal" | "done">("loading");
+  const [hint, setHint] = useState(false);
 
   const play = useCallback(async () => {
     const a = audioRef.current;
@@ -74,60 +78,31 @@ export default function MusicProvider({
     }
   }, [available]);
 
-  // Siapkan pemutaran otomatis. Dipicu saat pemuatan selesai (lihat onLoaded);
-  // jika diblokir browser, interaksi pertama di halaman akan memulainya.
+  // Musik TIDAK diputar otomatis. Pengunjung memulainya lewat ikon speaker.
   useEffect(() => {
-    const on = isSoundOn();
-    setSoundOnState(on);
-    if (!site.music.autoplay || !on || tracks.length === 0) {
-      startRef.current = null;
-      return;
-    }
-
-    let done = false;
-    const onGesture = (e: Event) => {
-      const target = e.target as Element | null;
-      if (target?.closest?.("[data-sound-toggle]")) return; // tombol speaker diurus sendiri
-      void start();
-    };
-    const cleanup = () =>
-      GESTURE_EVENTS.forEach((ev) => window.removeEventListener(ev, onGesture, true));
-    const start = async () => {
-      if (done) return true;
-      if (await play()) {
-        done = true;
-        cleanup();
-        setBlocked(false);
-        return true;
-      }
-      return false;
-    };
-
-    startRef.current = start;
-    GESTURE_EVENTS.forEach((ev) => window.addEventListener(ev, onGesture, true));
-    return () => {
-      done = true;
-      cleanup();
-      startRef.current = null;
-    };
-  }, [play, tracks.length]);
-
-  // Pemuatan selesai: tutup layar loading lalu coba putar musik
-  const onLoaded = useCallback(async () => {
-    setLoading(false);
-    const ok = await startRef.current?.();
-    if (ok === false) setBlocked(true);
+    setSoundOnState(isSoundOn());
   }, []);
 
   // Kunci scroll selama layar loading tampil
   useEffect(() => {
-    if (!loading) return;
+    if (phase !== "loading") return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [loading]);
+  }, [phase]);
+
+  // Setelah loading: petunjuk singkat bahwa musik bisa dinyalakan lewat ikon speaker
+  useEffect(() => {
+    if (phase !== "done" || !available) return;
+    setHint(true);
+    const t = setTimeout(() => setHint(false), 7000);
+    return () => clearTimeout(t);
+  }, [phase, available]);
+  useEffect(() => {
+    if (playing) setHint(false);
+  }, [playing]);
 
   // Ganti lagu -> lanjut memutar jika sebelumnya sedang main
   useEffect(() => {
@@ -168,6 +143,21 @@ export default function MusicProvider({
     if (nextOn) playTick();
   }, [available, play, soundOn]);
 
+  const select = useCallback(
+    (i: number) => {
+      if (i < 0 || i >= tracks.length) return;
+      if (i === index) {
+        void toggle();
+        return;
+      }
+      setSoundOn(true);
+      setSoundOnState(true);
+      resumeAfterChange.current = true;
+      setIndex(i);
+    },
+    [tracks.length, index, toggle]
+  );
+
   const value = useMemo<MusicCtx>(
     () => ({
       available,
@@ -179,12 +169,17 @@ export default function MusicProvider({
       next: () => changeTrack(1),
       prev: () => changeTrack(-1),
       pauseForExternal: () => audioRef.current?.pause(),
+      revealed: phase === "done",
+      tracks,
+      index,
+      select,
+      audioRef,
     }),
-    [available, playing, soundOn, tracks, index, toggle, changeTrack]
+    [available, playing, soundOn, tracks, index, toggle, changeTrack, phase, select]
   );
 
   const { card } = site.hero;
-  const showHint = blocked && !playing && !loading && soundOn && available;
+  const showHint = hint && !playing && available;
 
   return (
     <Ctx.Provider value={value}>
@@ -192,7 +187,7 @@ export default function MusicProvider({
       <audio
         ref={audioRef}
         src={tracks[index]?.src}
-        preload="auto"
+        preload="metadata"
         loop={tracks.length <= 1}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
@@ -206,18 +201,17 @@ export default function MusicProvider({
       />
 
       <AnimatePresence>
-        {loading && (
+        {phase !== "done" && (
           <LoadingScreen
             key="loading"
             images={[card.image, card.imageBack, card.strap]}
-            audioRef={audioRef}
-            waitForAudio={site.music.autoplay && tracks.length > 0}
-            onDone={onLoaded}
+            onReveal={() => setPhase("reveal")}
+            onDone={() => setPhase("done")}
           />
         )}
       </AnimatePresence>
 
-      {/* Petunjuk kecil (bukan tombol) jika browser memblokir musik otomatis */}
+      {/* Petunjuk kecil (bukan tombol): musik dinyalakan lewat ikon speaker */}
       <AnimatePresence>
         {showHint && (
           <motion.div
@@ -225,11 +219,11 @@ export default function MusicProvider({
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
-            className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center px-4"
+            className="pointer-events-none fixed inset-x-0 bottom-[10.5rem] z-[60] flex justify-center px-4 lg:bottom-6"
           >
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#0a1024]/85 px-5 py-3 text-sm font-medium text-white shadow-[0_8px_40px_rgba(0,0,0,0.5)] backdrop-blur-xl">
               <Volume2 size={18} className="text-blue-300" />
-              Ketuk layar untuk memutar musik
+              Ketuk tombol musik untuk memutar lagu
             </span>
           </motion.div>
         )}
