@@ -8,12 +8,14 @@ import GlassPointer from "@/components/GlassPointer";
 import Guestbook from "@/components/Guestbook";
 import Hero from "@/components/Hero";
 import Music from "@/components/Music";
+import MusicPlayer from "@/components/MusicPlayer";
 import MusicProvider, { type Track } from "@/components/MusicProvider";
 import Navbar from "@/components/Navbar";
 import Portfolio from "@/components/Portfolio";
 import Starfield from "@/components/Starfield";
 import SmoothScroll from "@/components/SmoothScroll";
 import Stats from "@/components/Stats";
+import ToolsFloat from "@/components/ToolsFloat";
 import { site } from "@/data/site";
 
 /**
@@ -30,7 +32,11 @@ function loadTracks(): Track[] {
       .filter((f) => /\.(mp3|m4a|aac|ogg|wav)$/i.test(f))
       .sort()
       .map((f) => ({
-        title: f.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim(),
+        title: f
+          .replace(/\.[^.]+$/, "")
+          .replace(/^\d+\s*[-_.)]+\s*/, "")
+          .replace(/[-_]+/g, " ")
+          .trim(),
         src: `/audio/${encodeURIComponent(f)}`,
       }));
   } catch {
@@ -57,6 +63,8 @@ export default function Home() {
       <GlassPointer />
       <CursorLiquid />
       <MusicProvider tracks={tracks}>
+      <ToolsFloat />
+      <MusicPlayer />
       <Navbar />
       <main>
         <Hero />
