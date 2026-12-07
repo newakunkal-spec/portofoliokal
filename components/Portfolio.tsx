@@ -8,7 +8,7 @@ import { projects, type Project, type ProjectCategory } from "@/data/projects";
 import { techStack } from "@/data/tech";
 import { playTick } from "@/lib/sound";
 import ProjectModal from "./ProjectModal";
-import TechLogo from "./TechLogo";
+import TechStackPanel from "./TechStackPanel";
 
 type TabKey = ProjectCategory | "tech";
 
@@ -164,21 +164,7 @@ export default function Portfolio() {
             </>
           )}
 
-          {tab === "tech" && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-              {techStack.map((t) => (
-                <div
-                  key={t.name}
-                  className="glow-card flex flex-col items-center gap-4 px-4 py-7 text-center transition hover:-translate-y-1 sm:py-9"
-                >
-                  <TechLogo name={t.name} slug={t.slug} color={t.color} size={56} />
-                  <span className="text-base font-semibold text-white sm:text-lg">
-                    {t.name}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+          {tab === "tech" && <TechStackPanel />}
         </motion.div>
       </AnimatePresence>
 
