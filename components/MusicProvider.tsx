@@ -83,6 +83,15 @@ export default function MusicProvider({
     setSoundOnState(isSoundOn());
   }, []);
 
+  // Tandai halaman sedang loading: bagian berat (kartu 3D, bintang) menunggu sampai selesai
+  useEffect(() => {
+    const el = document.documentElement;
+    el.dataset.loading = "1";
+    return () => {
+      delete el.dataset.loading;
+    };
+  }, []);
+
   // Kunci scroll selama layar loading tampil
   useEffect(() => {
     if (phase !== "loading") return;
@@ -205,7 +214,11 @@ export default function MusicProvider({
           <LoadingScreen
             key="loading"
             images={[card.image, card.imageBack, card.strap]}
-            onReveal={() => setPhase("reveal")}
+            onReveal={() => {
+              delete document.documentElement.dataset.loading;
+              window.dispatchEvent(new Event("kalldev:revealed"));
+              setPhase("reveal");
+            }}
             onDone={() => setPhase("done")}
           />
         )}
