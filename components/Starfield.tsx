@@ -76,6 +76,12 @@ export default function Starfield() {
         raf = requestAnimationFrame(draw);
         return;
       }
+      // Layar loading masih tampil: tidak perlu menggambar di belakangnya
+      if (document.documentElement.dataset.loading) {
+        last = t;
+        raf = requestAnimationFrame(draw);
+        return;
+      }
       const dt = Math.min((t - last) / 1000 || 0, 0.05);
       last = t;
       g.clearRect(0, 0, w, h);
