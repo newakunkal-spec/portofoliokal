@@ -85,6 +85,20 @@ export default function Lanyard3D(props: Props) {
     []
   );
   const [visible, setVisible] = useState(true);
+  // Selama layar loading tampil, kartu hanya digambar sekali (ringan); fisika jalan setelah loading selesai
+  const [ready, setReady] = useState(
+    () => typeof document === "undefined" || !document.documentElement.dataset.loading
+  );
+  useEffect(() => {
+    if (ready) return;
+    const on = () => setReady(true);
+    window.addEventListener("kalldev:revealed", on);
+    const t = setTimeout(on, 12000); // cadangan
+    return () => {
+      window.removeEventListener("kalldev:revealed", on);
+      clearTimeout(t);
+    };
+  }, [ready]);
   useEffect(() => {
     const host = document.getElementById("home");
     if (!host) return;
@@ -99,7 +113,7 @@ export default function Lanyard3D(props: Props) {
     <div className="h-full w-full">
       <Canvas
         flat
-        frameloop={visible ? "always" : "never"}
+        frameloop={!ready ? "demand" : visible ? "always" : "never"}
         eventPrefix="client"
         camera={{ position: [0, 0, 20], fov: FOV }}
         dpr={lowEnd ? [1, 1.5] : [1, 2]}
