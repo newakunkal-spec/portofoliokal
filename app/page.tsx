@@ -15,7 +15,6 @@ import Portfolio from "@/components/Portfolio";
 import Starfield from "@/components/Starfield";
 import SmoothScroll from "@/components/SmoothScroll";
 import Stats from "@/components/Stats";
-import ToolsFloat from "@/components/ToolsFloat";
 import { site } from "@/data/site";
 
 /**
@@ -63,7 +62,6 @@ export default function Home() {
       <GlassPointer />
       <CursorLiquid />
       <MusicProvider tracks={tracks}>
-      <ToolsFloat />
       <MusicPlayer />
       <Navbar />
       <main>
