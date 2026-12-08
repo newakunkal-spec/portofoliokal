@@ -5,6 +5,8 @@
  *
  * slug  = nama ikon di simpleicons.org  |  color = warna logo (hex tanpa #)
  * use   = penjelasan kamu memakainya untuk apa.
+ * image = (opsional) gambar logo sendiri, mis. "/images/logo-claude.png". Upload file ke
+ *         public/images lalu tulis path-nya. Jika diisi, ini dipakai menggantikan logo otomatis.
  *
  * [GANTI] Deskripsi di bawah hanya contoh. Ubah sesuai kenyataan kamu.
  */
@@ -14,6 +16,7 @@ export type Tool = {
   color: string;
   role: string;
   use: string;
+  image?: string;
 };
 
 export const tools: Tool[] = [
