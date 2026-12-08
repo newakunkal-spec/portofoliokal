@@ -7,7 +7,14 @@ import { tools } from "@/data/tools";
 import { techStack } from "@/data/tech";
 import TechLogo from "./TechLogo";
 
-type NodeData = { name: string; slug: string; color: string; sub: string; desc?: string };
+type NodeData = {
+  name: string;
+  slug: string;
+  color: string;
+  sub: string;
+  desc?: string;
+  image?: string;
+};
 
 // Keterangan singkat di bawah nama teknologi (diambil dari nama di data/tech.ts)
 const SUBS: Record<string, string> = {
@@ -33,6 +40,7 @@ const SUBS: Record<string, string> = {
 const techNodes: NodeData[] = techStack.map((t) => ({
   ...t,
   sub: (t as { note?: string }).note ?? SUBS[t.name] ?? "Technology",
+  image: (t as { image?: string }).image,
 }));
 const toolNodes: NodeData[] = tools.map((t) => ({
   name: t.name,
@@ -40,6 +48,7 @@ const toolNodes: NodeData[] = tools.map((t) => ({
   color: t.color,
   sub: t.role,
   desc: t.use,
+  image: t.image,
 }));
 
 const ease = [0.22, 1, 0.36, 1] as const;
@@ -73,7 +82,7 @@ function NodeCard({ n, side, i }: { n: NodeData; side: "left" | "right"; i: numb
           className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border sm:h-11 sm:w-11"
           style={{ borderColor: `#${n.color}44`, background: `#${n.color}14` }}
         >
-          <TechLogo name={n.name} slug={n.slug} color={n.color} size={24} />
+          <TechLogo name={n.name} slug={n.slug} color={n.color} size={24} image={n.image} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold leading-tight text-white sm:text-base">{n.name}</p>
