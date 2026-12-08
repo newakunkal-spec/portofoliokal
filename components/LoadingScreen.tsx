@@ -165,7 +165,8 @@ export default function LoadingScreen({ images, onReveal, onDone }: Props) {
 
   const n = tools.length;
   const current = Math.min(n - 1, Math.floor((shown / 100) * n));
-  const g = easeOut(shown / 100); // 0 = tersebar, 1 = sudah membentuk lingkaran
+  // Posisi ikon diperbarui tiap 4% saja (lebih ringan di HP); 0 = tersebar, 1 = sudah melingkar
+  const g = easeOut((Math.floor(shown / 4) * 4) / 100);
   const starts = vp ? scatterTargets(vp.mobile) : [];
   const gathering = phase !== "load";
 
@@ -185,9 +186,10 @@ export default function LoadingScreen({ images, onReveal, onDone }: Props) {
       {/* Cahaya tepi lingkaran yang membesar */}
       <motion.div className="pointer-events-none absolute inset-0" style={{ background: rim }} />
 
-      {/* Persentase */}
+      {/* Persentase (dibungkus agar tetap di tengah; framer memakai transform sendiri) */}
+      <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center px-6">
       <motion.div
-        className="absolute left-1/2 top-1/2 z-10 w-[15rem] -translate-x-1/2 -translate-y-1/2 text-center sm:w-80"
+        className="w-[15rem] text-center sm:w-80"
         animate={{ opacity: gathering ? 0 : 1, scale: gathering ? 0.9 : 1 }}
         transition={{ duration: 0.4 }}
       >
@@ -206,6 +208,7 @@ export default function LoadingScreen({ images, onReveal, onDone }: Props) {
           {shown >= 100 ? "Siap!" : `Menyiapkan ${tools[current]?.name ?? ""}…`}
         </p>
       </motion.div>
+      </div>
 
       {/* Lingkaran padat di tengah (terbentuk saat ikon mengumpul) */}
       <motion.div
